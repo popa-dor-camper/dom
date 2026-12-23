@@ -4,10 +4,12 @@ from __future__ import annotations
 import base64
 import copy
 import json
+import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -33,14 +35,18 @@ class BuilderCase(unittest.TestCase):
         for name, raw in (images or {}).items():
             (images_dir / name).write_bytes(raw)
         out = tmp / "_site"
-        builder = build.SiteBuilder(
-            content_path=content,
-            out_dir=out,
-            assets_dir=ROOT / "assets",
-            images_dir=images_dir,
-            site_url=site_url,
-            year=2026,
-        )
+        # В GitHub Actions переменные GITHUB_REPOSITORY и SITE_URL заданы окружением.
+        # Для тестов изолируем их, если адрес сайта не передан явно.
+        env_patch = {"GITHUB_REPOSITORY": "", "SITE_URL": ""} if site_url is None else {}
+        with mock.patch.dict(os.environ, env_patch):
+            builder = build.SiteBuilder(
+                content_path=content,
+                out_dir=out,
+                assets_dir=ROOT / "assets",
+                images_dir=images_dir,
+                site_url=site_url,
+                year=2026,
+            )
         result = builder.build()
         html_text = (out / "index.html").read_text(encoding="utf-8")
         return builder, result, html_text, out
@@ -171,6 +177,17 @@ class SecurityAndPrivacyTests(BuilderCase):
         self.assertIn("Allow: /", robots)
         self.assertIn("Sitemap: https://example.test/dom/sitemap.xml", robots)
         self.assertTrue((out / "sitemap.xml").is_file())
+
+    def test_site_url_is_derived_from_github_repository_in_ci(self):
+        env = {"GITHUB_REPOSITORY": "username/dom", "SITE_URL": ""}
+        with mock.patch.dict(os.environ, env):
+            self.assertEqual(build.resolve_site_url(), "https://username.github.io/dom/")
+        env = {"GITHUB_REPOSITORY": "username/username.github.io", "SITE_URL": ""}
+        with mock.patch.dict(os.environ, env):
+            self.assertEqual(build.resolve_site_url(), "https://username.github.io/")
+        env = {"GITHUB_REPOSITORY": "username/dom", "SITE_URL": "https://example.ru/"}
+        with mock.patch.dict(os.environ, env):
+            self.assertEqual(build.resolve_site_url(), "https://example.ru/")
 
 
 class StatusTests(BuilderCase):
