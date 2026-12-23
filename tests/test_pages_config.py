@@ -1,9 +1,14 @@
 """Проверка, что форма Pages CMS (.pages.yml) соответствует content/site.json.
 
+Pages CMS не сохраняет пустые необязательные поля, поэтому тесты проверяют
+совместимость: все ключи из JSON описаны в форме, обязательные поля на месте,
+а вложенные объекты и списки имеют правильную структуру.
+
 Если PyYAML не установлен, тесты корректно пропускаются.
 """
 from __future__ import annotations
 
+import copy
 import json
 import unittest
 from pathlib import Path
@@ -25,6 +30,28 @@ class PagesConfigTests(unittest.TestCase):
         cls.site = cls.cfg["content"][0]
         cls.fields = {f["name"]: f for f in cls.site["fields"]}
 
+    def assert_compatible(self, fields: list[dict], obj: object, path: str = "site") -> None:
+        self.assertIsInstance(obj, dict, f"{path}: ожидался объект")
+        schema = {f["name"]: f for f in fields}
+        for key in obj:
+            self.assertIn(key, schema, f"Ключ {path}.{key} есть в JSON, но не описан в .pages.yml")
+        for name, field in schema.items():
+            if field.get("required"):
+                self.assertIn(name, obj, f"Обязательное поле {path}.{name} отсутствует в JSON")
+            if name not in obj:
+                # Pages CMS пропускает пустые необязательные поля — это нормально.
+                continue
+            nested = field.get("fields")
+            if not isinstance(nested, list):
+                continue
+            value = obj[name]
+            if field.get("list"):
+                self.assertIsInstance(value, list, f"{path}.{name}: ожидался список")
+                for idx, item in enumerate(value):
+                    self.assert_compatible(nested, item, f"{path}.{name}[{idx}]")
+            else:
+                self.assert_compatible(nested, value, f"{path}.{name}")
+
     def field_names(self, obj: dict) -> list[str]:
         return [f["name"] for f in obj["fields"]]
 
@@ -44,25 +71,45 @@ class PagesConfigTests(unittest.TestCase):
         for dangerous in ("svg", "html", "htm", "js", "php"):
             self.assertNotIn(dangerous, exts)
 
-    def test_top_level_fields_match_content(self):
-        self.assertEqual(self.field_names(self.site), list(self.data.keys()))
+    def test_current_content_is_compatible_with_form(self):
+        # После сохранения через Pages CMS пустые поля могут отсутствовать,
+        # а порядок ключей может измениться — проверяем совместимость, а не равенство.
+        self.assert_compatible(self.site["fields"], self.data)
 
-    def test_nested_fields_match_content(self):
-        data = self.data
+    def test_form_supports_full_content_including_gallery(self):
+        full = copy.deepcopy(self.data)
+        full.setdefault("hero", {})["image"] = "/images/hero.jpg"
+        full["gallery"] = [
+            {"image": "/images/one.jpg", "caption": "Фасад"},
+            {"image": "/images/two.jpg"},
+        ]
+        full.setdefault("contacts", {}).update({"telegram": "@user", "avito_url": "https://www.avito.ru/user/1"})
+        self.assert_compatible(self.site["fields"], full)
 
-        self.assertEqual(self.field_names(self.fields["hero"]), list(data["hero"].keys()))
-        self.assertEqual(self.field_names(self.fields["facts"]), list(data["facts"][0].keys()))
-        self.assertEqual(self.field_names(self.fields["about"]), list(data["about"].keys()))
-        self.assertEqual(self.field_names(self.fields["about"]["fields"][2]), list(data["about"]["specs"][0].keys()))
-        self.assertEqual(self.field_names(self.fields["advantages"]), list(data["advantages"].keys()))
-        self.assertEqual(
-            self.field_names(self.fields["advantages"]["fields"][1]), list(data["advantages"]["items"][0].keys())
-        )
+    def test_schema_contains_all_important_sections(self):
+        expected_top = {
+            "draft", "brand", "status", "hero", "facts", "about", "advantages",
+            "gallery", "location", "terms", "contacts", "seo",
+        }
+        self.assertEqual(set(self.fields), expected_top)
+        self.assertEqual(set(self.field_names(self.fields["hero"])), {"badge", "title", "lead", "price", "price_note", "image", "image_alt"})
+        self.assertEqual(set(self.field_names(self.fields["facts"])), {"value", "label"})
+        self.assertEqual(set(self.field_names(self.fields["about"])), {"title", "text", "specs"})
+        self.assertEqual(set(self.field_names(self.fields["about"]["fields"][2])), {"name", "value"})
+        self.assertEqual(set(self.field_names(self.fields["advantages"])), {"title", "items"})
+        self.assertEqual(set(self.field_names(self.fields["advantages"]["fields"][1])), {"title", "text"})
         self.assertEqual(set(self.field_names(self.fields["gallery"])), {"image", "caption"})
-        self.assertEqual(self.field_names(self.fields["location"]), list(data["location"].keys()))
-        self.assertEqual(self.field_names(self.fields["terms"]), list(data["terms"].keys()))
-        self.assertEqual(self.field_names(self.fields["contacts"]), list(data["contacts"].keys()))
-        self.assertEqual(self.field_names(self.fields["seo"]), list(data["seo"].keys()))
+        self.assertEqual(set(self.field_names(self.fields["location"])), {"title", "district", "text", "landmarks", "show_exact_address", "address", "map_url"})
+        self.assertEqual(set(self.field_names(self.fields["terms"])), {"title", "tags", "text"})
+        self.assertEqual(set(self.field_names(self.fields["contacts"])), {"heading", "text", "name", "role", "phone", "whatsapp", "telegram", "avito_url"})
+        self.assertEqual(set(self.field_names(self.fields["seo"])), {"title", "description"})
+
+    def test_current_content_keeps_required_fields(self):
+        # Эти поля обязательны в форме, значит Pages CMS не даст их удалить.
+        self.assertTrue(self.data.get("brand"))
+        self.assertTrue(self.data["hero"]["title"])
+        self.assertGreater(len(self.data.get("facts") or []), 0)
+        self.assertGreater(len(self.data.get("advantages", {}).get("items") or []), 0)
 
     def test_flags_lists_and_selects(self):
         self.assertEqual(self.fields["draft"]["type"], "boolean")
@@ -97,8 +144,8 @@ class PagesConfigTests(unittest.TestCase):
         self.assertGreater(len(labels), 40)
 
     def test_image_fields_use_image_type(self):
-        self.assertEqual(self.fields["hero"]["fields"][5]["name"], "image")
-        self.assertEqual(self.fields["hero"]["fields"][5]["type"], "image")
+        hero_fields = {f["name"]: f for f in self.fields["hero"]["fields"]}
+        self.assertEqual(hero_fields["image"]["type"], "image")
         gallery_fields = {f["name"]: f for f in self.fields["gallery"]["fields"]}
         self.assertEqual(gallery_fields["image"]["type"], "image")
         self.assertTrue(gallery_fields["image"].get("required"))

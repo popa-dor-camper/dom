@@ -226,6 +226,20 @@ class StatusTests(BuilderCase):
 
 
 class ContentVariationTests(BuilderCase):
+    def test_content_saved_by_pages_cms_without_empty_keys(self):
+        # Pages CMS не сохраняет пустые поля (image, gallery, address, telegram и т. д.).
+        data = self.base_data()
+        data["hero"].pop("image", None)
+        data.pop("gallery", None)
+        data["location"].pop("address", None)
+        data["contacts"].pop("telegram", None)
+        data["contacts"].pop("avito_url", None)
+        builder, result, page, _ = self.make_site(data)
+        self.assertEqual(builder.warnings, [])
+        self.assertTrue(result["is_draft"])
+        self.assertIn("hero-placeholder", page)
+        self.assertIn("gallery-placeholder", page)
+
     def test_empty_optional_blocks_are_hidden(self):
         data = {
             "draft": False,
