@@ -17,7 +17,10 @@ if str(ROOT) not in sys.path:
 
 import build  # noqa: E402
 
-DEFAULT_DATA = json.loads((ROOT / "content" / "site.json").read_text(encoding="utf-8"))
+# Небольшой фиксированный набор данных для тестов сборщика.
+# Живой content/site.json меняется через админку, поэтому тесты не должны
+# зависеть от текущих текста, цены, статуса черновика и фотографий на сайте.
+FIXTURE_DATA = json.loads((ROOT / "tests" / "fixtures" / "site.json").read_text(encoding="utf-8"))
 PNG_1PX = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII="
 )
@@ -29,7 +32,7 @@ class BuilderCase(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
         tmp = Path(self._tmp.name)
         content = tmp / "site.json"
-        content.write_text(json.dumps(data if data is not None else DEFAULT_DATA, ensure_ascii=False), encoding="utf-8")
+        content.write_text(json.dumps(data if data is not None else FIXTURE_DATA, ensure_ascii=False), encoding="utf-8")
         images_dir = tmp / "images"
         images_dir.mkdir()
         for name, raw in (images or {}).items():
@@ -52,7 +55,7 @@ class BuilderCase(unittest.TestCase):
         return builder, result, html_text, out
 
     def base_data(self) -> dict:
-        return copy.deepcopy(DEFAULT_DATA)
+        return copy.deepcopy(FIXTURE_DATA)
 
 
 class DefaultBuildTests(BuilderCase):

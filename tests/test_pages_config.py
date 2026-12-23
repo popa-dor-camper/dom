@@ -27,6 +27,7 @@ class PagesConfigTests(unittest.TestCase):
     def setUpClass(cls):
         cls.cfg = yaml.safe_load((ROOT / ".pages.yml").read_text(encoding="utf-8"))
         cls.data = json.loads((ROOT / "content" / "site.json").read_text(encoding="utf-8"))
+        cls.fixture = json.loads((ROOT / "tests" / "fixtures" / "site.json").read_text(encoding="utf-8"))
         cls.site = cls.cfg["content"][0]
         cls.fields = {f["name"]: f for f in cls.site["fields"]}
 
@@ -76,6 +77,10 @@ class PagesConfigTests(unittest.TestCase):
         # а порядок ключей может измениться — проверяем совместимость, а не равенство.
         self.assert_compatible(self.site["fields"], self.data)
 
+    def test_full_fixture_is_compatible_with_form(self):
+        # Полный набор полей (включая пустые image, gallery, address и т. д.).
+        self.assert_compatible(self.site["fields"], self.fixture)
+
     def test_form_supports_full_content_including_gallery(self):
         full = copy.deepcopy(self.data)
         full.setdefault("hero", {})["image"] = "/images/hero.jpg"
@@ -104,12 +109,12 @@ class PagesConfigTests(unittest.TestCase):
         self.assertEqual(set(self.field_names(self.fields["contacts"])), {"heading", "text", "name", "role", "phone", "whatsapp", "telegram", "avito_url"})
         self.assertEqual(set(self.field_names(self.fields["seo"])), {"title", "description"})
 
-    def test_current_content_keeps_required_fields(self):
-        # Эти поля обязательны в форме, значит Pages CMS не даст их удалить.
+    def test_required_fields_are_present(self):
+        # Только эти поля помечены required в форме — остальное админ может
+        # менять и удалять, поэтому тесты не должны зависеть от контента.
         self.assertTrue(self.data.get("brand"))
-        self.assertTrue(self.data["hero"]["title"])
-        self.assertGreater(len(self.data.get("facts") or []), 0)
-        self.assertGreater(len(self.data.get("advantages", {}).get("items") or []), 0)
+        self.assertTrue(self.data.get("hero", {}).get("title"))
+        self.assertIsInstance(self.data.get("draft", False), bool)
 
     def test_flags_lists_and_selects(self):
         self.assertEqual(self.fields["draft"]["type"], "boolean")
