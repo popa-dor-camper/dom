@@ -1,0 +1,276 @@
+media:
+  input: images
+  output: /images
+  label: "Фотографии"
+  rename: random
+  extensions: [jpg, jpeg, png, webp]
+  maxsize: 5MB
+
+content:
+  - name: site
+    label: "Страница дома"
+    type: file
+    path: content/site.json
+    format: json
+    fields:
+      - name: draft
+        label: "Черновик (демо-режим)"
+        type: boolean
+        default: true
+        description: "Пока переключатель включён, вверху сайта показывается предупреждение, а поисковики не индексируют страницу. Снимите его после того, как заполните все данные и загрузите реальные фото."
+
+      - name: brand
+        label: "Название в шапке и подвале"
+        type: string
+        required: true
+        description: "Короткое название сайта. Например: «Дом в Казани» или «Дом на продажу»."
+
+      - name: status
+        label: "Статус продажи"
+        type: select
+        default: for_sale
+        description: "«Забронирован» показывается как отметка на странице. «Продан» скрывает все кнопки связи и заменяет блок контактов сообщением о продаже."
+        options:
+          values:
+            - { value: for_sale, label: "Продаётся" }
+            - { value: reserved, label: "Забронирован" }
+            - { value: sold, label: "Продан" }
+
+      - name: hero
+        label: "Первый экран"
+        type: object
+        fields:
+          - name: badge
+            label: "Надпись над заголовком"
+            type: string
+            description: "Коротко о доме и районе. Например: «Частный дом · Приволжский район»."
+          - name: title
+            label: "Заголовок"
+            type: string
+            required: true
+            description: "Главная фраза на первом экране. Лучше не длиннее 6–8 слов."
+          - name: lead
+            label: "Подзаголовок"
+            type: text
+            description: "1–2 предложения о главном: площадь, участок, чем привлекателен дом."
+          - name: price
+            label: "Цена, ₽"
+            type: number
+            options:
+              min: 0
+            description: "Только цифры, без пробелов и знаков. Если оставить поле пустым, на сайте будет написано «Цена по запросу»."
+          - name: price_note
+            label: "Примечание к цене"
+            type: string
+            description: "Например: «Торг уместен» или «Возможна ипотека». Можно оставить пустым."
+          - name: image
+            label: "Главное фото"
+            type: image
+            description: "Фото фасада. JPG, PNG или WebP до 5 МБ. Если не загрузить, на первом экране будет аккуратная иллюстрация-заглушка."
+          - name: image_alt
+            label: "Описание главного фото"
+            type: string
+            description: "Что изображено на фото — для незрячих посетителей и поисковиков. Например: «Фасад дома с террасой»."
+
+      - name: facts
+        label: "Главные факты"
+        type: object
+        description: "Короткие цифры под первым экраном: до четырёх штук. Если список пуст, блок не показывается."
+        list:
+          max: 4
+          collapsible:
+            collapsed: true
+            summary: "{index}. {value} — {label}"
+        fields:
+          - name: value
+            label: "Значение"
+            type: string
+            required: true
+            description: "Например: «96 м²» или «6 соток»."
+          - name: label
+            label: "Подпись"
+            type: string
+            required: true
+            description: "Например: «площадь дома» или «участок»."
+
+      - name: about
+        label: "О доме"
+        type: object
+        fields:
+          - name: title
+            label: "Заголовок раздела"
+            type: string
+            description: "Например: «Продуманный дом для семьи»."
+          - name: text
+            label: "Описание"
+            type: text
+            description: "Свободный текст. Разделяйте абзацы пустой строкой."
+          - name: specs
+            label: "Характеристики"
+            type: object
+            description: "Строки «название — значение». Добавляйте, удаляйте и меняйте местами как удобно."
+            list:
+              max: 30
+              collapsible:
+                collapsed: true
+                summary: "{index}. {name}: {value}"
+            fields:
+              - name: name
+                label: "Название"
+                type: string
+                required: true
+                description: "Например: «Отопление»."
+              - name: value
+                label: "Значение"
+                type: string
+                required: true
+                description: "Например: «Газовый котёл, тёплые полы»."
+
+      - name: advantages
+        label: "Преимущества"
+        type: object
+        fields:
+          - name: title
+            label: "Заголовок раздела"
+            type: string
+            description: "Например: «Почему этот дом стоит посмотреть»."
+          - name: items
+            label: "Список преимуществ"
+            type: object
+            description: "От 1 до 6 карточек. Если карточек нет, раздел не показывается."
+            list:
+              max: 6
+              collapsible:
+                collapsed: true
+                summary: "{index}. {title}"
+            fields:
+              - name: title
+                label: "Заголовок"
+                type: string
+                required: true
+              - name: text
+                label: "Пояснение"
+                type: text
+
+      - name: gallery
+        label: "Фотогалерея"
+        type: object
+        description: "До 20 фотографий. Порядок в списке = порядок на сайте. Первое фото лучше сделать самым удачным. Пустой список скрывает раздел."
+        list:
+          max: 20
+          collapsible:
+            collapsed: true
+            summary: "Фото {index}"
+        fields:
+          - name: image
+            label: "Фото"
+            type: image
+            required: true
+            description: "JPG, PNG или WebP до 5 МБ. Лучше горизонтальные фото не меньше 1600 px по длинной стороне."
+          - name: caption
+            label: "Подпись"
+            type: string
+            description: "Необязательно. Например: «Гостиная» или «Фасад со стороны сада»."
+
+      - name: location
+        label: "Расположение"
+        type: object
+        fields:
+          - name: title
+            label: "Заголовок раздела"
+            type: string
+            description: "Например: «Тихий район со всей инфраструктурой»."
+          - name: district
+            label: "Город и район"
+            type: string
+            description: "Например: «Казань, Приволжский район». Эта строка всегда видна на сайте."
+          - name: text
+            label: "Описание расположения"
+            type: text
+            description: "2–3 предложения о районе и транспорте."
+          - name: landmarks
+            label: "Ориентиры и инфраструктура"
+            type: string
+            list: true
+            description: "Каждый пункт — отдельная строка списка. Например: «Школа — 7 минут пешком»."
+          - name: show_exact_address
+            label: "Показывать точный адрес на сайте"
+            type: boolean
+            default: false
+            description: "Внимание: всё, что показано на сайте, видят все посетители. Включайте переключатель, только если готовы раскрыть точный адрес."
+          - name: address
+            label: "Точный адрес"
+            type: string
+            description: "Показывается только если включён переключатель выше."
+          - name: map_url
+            label: "Ссылка на карту"
+            type: string
+            description: "Необязательно. Вставьте ссылку вида https://yandex.ru/maps/... — на сайте появится кнопка «Открыть на карте»."
+
+      - name: terms
+        label: "Условия продажи"
+        type: object
+        fields:
+          - name: title
+            label: "Заголовок раздела"
+            type: string
+            description: "Например: «Условия сделки»."
+          - name: tags
+            label: "Короткие условия"
+            type: string
+            list: true
+            description: "Каждый пункт — отдельная метка. Например: «Ипотека», «Торг уместен», «Документы готовы»."
+          - name: text
+            label: "Текст об условиях"
+            type: text
+            description: "Разделяйте абзацы пустой строкой."
+
+      - name: contacts
+        label: "Контакты и блок связи"
+        type: object
+        fields:
+          - name: heading
+            label: "Заголовок блока связи"
+            type: string
+            description: "Например: «Приезжайте смотреть — покажем дом вживую»."
+          - name: text
+            label: "Текст приглашения"
+            type: text
+          - name: name
+            label: "Имя продавца"
+            type: string
+            description: "Показывается в шапке первого экрана и в блоке контактов."
+          - name: role
+            label: "Кто это"
+            type: string
+            description: "Например: «Собственник» или «Менеджер по продаже»."
+          - name: phone
+            label: "Телефон"
+            type: string
+            description: "Например: +7 900 123-45-67. Если поле пустое, кнопка звонка не показывается."
+          - name: whatsapp
+            label: "WhatsApp"
+            type: string
+            description: "Номер телефона или ссылка вида https://wa.me/79001234567. Пустое поле — кнопка скрыта."
+          - name: telegram
+            label: "Telegram"
+            type: string
+            description: "Имя пользователя через @ или ссылка вида https://t.me/username. Пустое поле — кнопка скрыта."
+          - name: avito_url
+            label: "Ссылка на Авито"
+            type: string
+            description: "Ссылка на объявление или профиль на avito.ru. Пустое поле — кнопка скрыта."
+
+      - name: seo
+        label: "SEO и превью ссылки"
+        type: object
+        description: "Необязательный раздел. Если оставить поля пустыми, заголовок и описание соберутся автоматически из первых экранов."
+        fields:
+          - name: title
+            label: "Заголовок страницы для поиска"
+            type: string
+            description: "Показывается во вкладке браузера и в результатах поиска. До 70 символов."
+          - name: description
+            label: "Описание для поиска и мессенджеров"
+            type: text
+            description: "Показывается под заголовком в поиске и в превью ссылки. До 180 символов."
